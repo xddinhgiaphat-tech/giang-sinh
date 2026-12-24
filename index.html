@@ -68,6 +68,7 @@
   <canvas id="snow"></canvas>
   <div class="moon"></div>
   <div class="nameBox"><input id="nameInput" placeholder="✏️ Gửi tới ai?" maxlength="30"></div>
+  <button id="musicBtn" aria-label="Bật/tắt nhạc" style="position:absolute;top:80px;right:14px;z-index:5;width:38px;height:38px;border-radius:50%;border:1px solid #3b4f8a;background:rgba(255,255,255,.1);font-size:18px;cursor:pointer;">🔇</button>
 
   <div class="title">Merry Christmas!</div>
   <div class="to" id="toLine">Giáng Sinh an lành 🎅</div>
@@ -156,9 +157,53 @@
   }
   loop();
 
+  // ===== Nhạc Jingle Bells (tổng hợp bằng Web Audio) =====
+  const N = { C4:261.63, D4:293.66, E4:329.63, F4:349.23, G4:392.00, A4:440.00, C5:523.25, D5:587.33, E5:659.25, F5:698.46, G5:783.99,
+              C3:130.81, F3:174.61, G3:196.00 };
+  // [nốt, số phách]
+  const melody = [
+    ['E5',1],['E5',1],['E5',2], ['E5',1],['E5',1],['E5',2], ['E5',1],['G5',1],['C5',1.5],['D5',.5], ['E5',4],
+    ['F5',1],['F5',1],['F5',1.5],['F5',.5], ['F5',1],['E5',1],['E5',1],['E5',.5],['E5',.5], ['E5',1],['D5',1],['D5',1],['E5',1], ['D5',2],['G5',2],
+    ['E5',1],['E5',1],['E5',2], ['E5',1],['E5',1],['E5',2], ['E5',1],['G5',1],['C5',1.5],['D5',.5], ['E5',4],
+    ['F5',1],['F5',1],['F5',1.5],['F5',.5], ['F5',1],['E5',1],['E5',1],['E5',.5],['E5',.5], ['G5',1],['G5',1],['F5',1],['D5',1], ['C5',4]
+  ];
+  const bassLine = ['C3','C3','C3','C3','F3','C3','G3','G3','C3','C3','C3','C3','F3','C3','G3','C3']; // mỗi ô 4 phách
+  const BEAT = 0.3;
+  let actx = null, master = null, playing = false, timer = null;
+
+  function tone(freq, t, dur, vol, type) {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.001, t + Math.max(dur, 0.25) * 1.4);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + Math.max(dur, 0.25) * 1.5);
+  }
+  function playSong() {
+    if (!playing) return;
+    let t = actx.currentTime + 0.1, total = 0;
+    melody.forEach(([n, b]) => {
+      tone(N[n], t, b * BEAT, 0.22, 'triangle');      // giai điệu
+      tone(N[n] * 2, t, b * BEAT * 0.5, 0.05, 'sine'); // tiếng chuông lấp lánh
+      t += b * BEAT; total += b;
+    });
+    let tb = actx.currentTime + 0.1;
+    bassLine.forEach(n => { tone(N[n], tb, BEAT * 2, 0.12, 'sine'); tone(N[n], tb + BEAT * 2, BEAT * 2, 0.08, 'sine'); tb += 4 * BEAT; });
+    timer = setTimeout(playSong, (total * BEAT + 0.6) * 1000); // lặp lại
+  }
+  const musicBtn = document.getElementById('musicBtn');
+  function startMusic() {
+    if (!actx) { actx = new (window.AudioContext || window.webkitAudioContext)(); master = actx.createGain(); master.gain.value = 0.8; master.connect(actx.destination); }
+    actx.resume();
+    if (playing) return;
+    playing = true; musicBtn.textContent = '🔊'; playSong();
+  }
+  function stopMusic() { playing = false; clearTimeout(timer); musicBtn.textContent = '🔇'; if (actx) { actx.close(); actx = null; } }
+  musicBtn.onclick = () => playing ? stopMusic() : startMusic();
+
   // ===== Mở quà =====
   const msg = document.getElementById('msg');
-  document.getElementById('gift').onclick = () => { burst(); setTimeout(() => msg.classList.add('show'), 350); };
+  document.getElementById('gift').onclick = () => { startMusic(); burst(); setTimeout(() => msg.classList.add('show'), 350); };
   document.getElementById('closeBtn').onclick = () => msg.classList.remove('show');
 
   // ===== Sao chép link cá nhân hóa =====
